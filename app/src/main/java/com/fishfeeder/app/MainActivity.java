@@ -30,6 +30,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -67,11 +68,24 @@ public class MainActivity extends Activity {
     private final StringBuilder logBuf = new StringBuilder();
     private final SimpleDateFormat timeFmt = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
 
+    /* 设备当前时间显示 / 是否已与手机（北京时间）对时 */
+    private String boardTimeText = "—";
+    private boolean boardSynced = true;
+    /* 上一次把手机时间写给板子的时刻（毫秒），用于每 10 分钟自动重新对时 */
+    private long lastTimeSyncMs = 0L;
+    private static final long AUTO_RESYNC_MS = 10 * 60 * 1000L;
+
     private final Runnable autoRefresh = new Runnable() {
         @Override
         public void run() {
             if (connected && wantConnected) {
-                statusLogWanted = false;
+                /* 软件时钟靠晶振走，会慢慢偏；每 10 分钟自动按手机时间重新校一次 */
+                if (System.currentTimeMillis() - lastTimeSyncMs >= AUTO_RESYNC_MS) {
+                    syncPhoneTime(true);
+                    statusLogWanted = true;
+                } else {
+                    statusLogWanted = false;
+                }
                 sendRaw("STATUS", true);
                 ui.postDelayed(this, 5000);
             }
@@ -79,9 +93,11 @@ public class MainActivity extends Activity {
     };
 
     private static final Pattern P_TIME = Pattern.compile("TIME=(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
+    private static final Pattern P_EVENT_TIME = Pattern.compile("EVENT TIME=(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
     private static final Pattern P_NEXT = Pattern.compile("NEXT=(\\S+)");
     private static final Pattern P_NEXTDAY = Pattern.compile("NEXTDAY=(\\S+)");
     private static final Pattern P_AUTO = Pattern.compile("AUTO=(\\S+)");
+    private static final Pattern P_SYNC = Pattern.compile("SYNC=(\\d)");
     private static final Pattern P_STEPS = Pattern.compile("STEPS=(\\d+)");
     private static final Pattern P_COUNT = Pattern.compile("COUNT=(\\d+)");
     private static final Pattern P_CLIENTS = Pattern.compile("CLIENTS=(\\d+)");
@@ -152,7 +168,7 @@ public class MainActivity extends Activity {
         });
 
         btnSetTime.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pickTime(2); }
+            @Override public void onClick(View v) { manualSyncTime(); }
         });
 
         btnSet1.setOnClickListener(new View.OnClickListener() {
@@ -264,6 +280,7 @@ public class MainActivity extends Activity {
     private void disconnect() {
         wantConnected = false;
         connected = false;
+        lastTimeSyncMs = 0L;
         ui.removeCallbacks(autoRefresh);
         closeQuietly();
         setConnUi("未连接", C_SUB);
@@ -287,6 +304,9 @@ public class MainActivity extends Activity {
         }
         setConnUi("已连接 " + ip + ":" + port, C_OK);
         appendLog("·", "已连接 " + ip + ":" + port);
+        /* 一连上就把手机上的北京时间写给板子，板子时间立刻正确，不再停在 08:00 */
+        syncPhoneTime(false);
+        toast("已按手机时间（北京时间）自动对时");
         statusLogWanted = true;
         sendRaw("STATUS", false);
         ui.removeCallbacks(autoRefresh);
@@ -308,6 +328,8 @@ public class MainActivity extends Activity {
 
     private void onRemoteClosed() {
         wantConnected = false;
+        connected = false;
+        lastTimeSyncMs = 0L;
         closeQuietly();
         ui.removeCallbacks(autoRefresh);
         setConnUi("连接已断开", C_ERR);
@@ -352,6 +374,41 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    /** 取手机当前时间，按北京时间（Asia/Shanghai）格式化 */
+    private static String nowBeijing() {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
+        return f.format(new Date());
+    }
+
+    /** 把手机时间（北京时间）写给板子：TIME=YYYY-MM-DD HH:MM:SS */
+    private void syncPhoneTime(boolean auto) {
+        if (!connected) return;
+        String ts = nowBeijing();
+        lastTimeSyncMs = System.currentTimeMillis();
+        appendLog("→", "对时 TIME=" + ts + (auto ? "（自动）" : ""));
+        sendRaw("TIME=" + ts, true);
+    }
+
+    /** 手动点「立即同步」：立刻对时并给提示 */
+    private void manualSyncTime() {
+        if (!connected) {
+            toast("还没连接，请先点「连接」");
+            return;
+        }
+        syncPhoneTime(false);
+        toast("已按手机时间（北京时间）对时");
+    }
+
+    /** 刷新界面上的「当前时间」：未对时时加提醒 */
+    private void updateTimeView() {
+        if ("—".equals(boardTimeText)) {
+            tvTime.setText("—");
+            return;
+        }
+        tvTime.setText(boardSynced ? boardTimeText : boardTimeText + "  （未对时）");
     }
 
     private void confirmFeed() {
@@ -419,6 +476,38 @@ public class MainActivity extends Activity {
                 appendLog("←", line);
                 statusLogWanted = false;
             }
+        } else if (line.startsWith("EVENT TIME=")) {
+            /* 板子上按 K3（小时+1）/ K4（分钟+1）后，板子发来的实时反馈 */
+            appendLog("←", line);
+            Matcher m = P_EVENT_TIME.matcher(line);
+            if (m.find()) {
+                boardTimeText = m.group(1);
+                updateTimeView();
+                String src;
+                if (line.contains("SRC=KEY3")) src = "板上按键 小时+1";
+                else if (line.contains("SRC=KEY4")) src = "板上按键 分钟+1";
+                else src = "板上调时";
+                toast(src + " → " + boardTimeText.substring(11));
+            }
+        } else if (line.startsWith("EVENT AUTO=")) {
+            /* 板子上按 K2 开/关自动投喂，手机端同步显示 */
+            appendLog("←", line);
+            String auto = findGroup(P_AUTO, line);
+            if (auto != null) {
+                boolean on = "ON".equals(auto);
+                tvAuto.setText(on ? "已开启" : "已关闭");
+                tvAuto.setTextColor(on ? C_OK : C_SUB);
+                toast("板上按键：自动投喂" + (on ? "已开启" : "已关闭"));
+            }
+        } else if (line.startsWith("OK TIME=")) {
+            /* 对时成功的回复：立刻更新当前时间 */
+            appendLog("←", line);
+            Matcher m = P_TIME.matcher(line);
+            if (m.find()) {
+                boardTimeText = m.group(1);
+                boardSynced = true;
+                updateTimeView();
+            }
         } else {
             appendLog("←", line);
             if (line.startsWith("EVENT FEED_DONE")) {
@@ -433,7 +522,11 @@ public class MainActivity extends Activity {
         Matcher m;
 
         m = P_TIME.matcher(line);
-        if (m.find()) tvTime.setText(m.group(1));
+        if (m.find()) boardTimeText = m.group(1);
+
+        String sync = findGroup(P_SYNC, line);
+        if (sync != null) boardSynced = "1".equals(sync);
+        updateTimeView();
 
         String next = findGroup(P_NEXT, line);
         String nextday = findGroup(P_NEXTDAY, line);

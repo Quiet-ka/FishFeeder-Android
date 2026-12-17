@@ -416,7 +416,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="校准机器时间"
+                    android:text="同步北京时间"
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
                 <Button
@@ -424,7 +424,7 @@
                     android:layout_width="120dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_btn_secondary"
-                    android:text="选择时间"
+                    android:text="立即同步"
                     android:textAllCaps="false"
                     android:textColor="@color/text_main"
                     android:textSize="13sp" />
