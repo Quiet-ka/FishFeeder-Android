@@ -12,9 +12,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.TimePicker;
@@ -27,7 +29,6 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -50,7 +51,7 @@ public class MainActivity extends Activity {
     private EditText etIp, etPort, etSteps;
     private Button btnConnect, btnRefresh, btnFeed, btnAutoOn, btnAutoOff, btnWifi, btnHelp;
     private Button btnSetTime, btnSet1, btnSet2, btnSetSteps, btnClear;
-    private TextView tvConnState, tvTime, tvNext, tvAuto, tvCount, tvSteps, tvClients, tvLog;
+    private TextView tvConnState, tvTime, tvNext, tvSlot1, tvSlot2, tvAuto, tvCount, tvSteps, tvClients, tvLog;
     private ScrollView svLog;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -92,12 +93,18 @@ public class MainActivity extends Activity {
         }
     };
 
+    /* 第 1 顿 / 第 2 顿的设定时间（HH:MM）及是否启用 */
+    private String slot1Time = null, slot2Time = null;
+    private boolean slot1On = false, slot2On = false;
+
     private static final Pattern P_TIME = Pattern.compile("TIME=(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
     private static final Pattern P_EVENT_TIME = Pattern.compile("EVENT TIME=(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
     private static final Pattern P_NEXT = Pattern.compile("NEXT=(\\S+)");
     private static final Pattern P_NEXTDAY = Pattern.compile("NEXTDAY=(\\S+)");
     private static final Pattern P_AUTO = Pattern.compile("AUTO=(\\S+)");
     private static final Pattern P_SYNC = Pattern.compile("SYNC=(\\d)");
+    private static final Pattern P_SLOT1 = Pattern.compile("SET1=(\\d{2}:\\d{2})\\s+(ON|OFF)");
+    private static final Pattern P_SLOT2 = Pattern.compile("SET2=(\\d{2}:\\d{2})\\s+(ON|OFF)");
     private static final Pattern P_STEPS = Pattern.compile("STEPS=(\\d+)");
     private static final Pattern P_COUNT = Pattern.compile("COUNT=(\\d+)");
     private static final Pattern P_CLIENTS = Pattern.compile("CLIENTS=(\\d+)");
@@ -127,6 +134,8 @@ public class MainActivity extends Activity {
         tvConnState = (TextView) findViewById(R.id.tvConnState);
         tvTime = (TextView) findViewById(R.id.tvTime);
         tvNext = (TextView) findViewById(R.id.tvNext);
+        tvSlot1 = (TextView) findViewById(R.id.tvSlot1);
+        tvSlot2 = (TextView) findViewById(R.id.tvSlot2);
         tvAuto = (TextView) findViewById(R.id.tvAuto);
         tvCount = (TextView) findViewById(R.id.tvCount);
         tvSteps = (TextView) findViewById(R.id.tvSteps);
@@ -172,11 +181,11 @@ public class MainActivity extends Activity {
         });
 
         btnSet1.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pickTime(0); }
+            @Override public void onClick(View v) { inputSlotTime(0); }
         });
 
         btnSet2.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pickTime(1); }
+            @Override public void onClick(View v) { inputSlotTime(1); }
         });
 
         btnSetSteps.setOnClickListener(new View.OnClickListener() {
@@ -424,25 +433,88 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** mode: 0=SET1, 1=SET2, 2=校准时间 */
-    private void pickTime(final int mode) {
+    /**
+     * 设置第 1 / 第 2 顿时间（slot: 0=第1顿, 1=第2顿）
+     * 弹窗里提供两种改法：直接敲 HH:MM，或者点「滚轮选择」用 24 小时滚轮挑；
+     * 滚轮选完会填进输入框，点「确定」才真正下发给板子。
+     */
+    private void inputSlotTime(final int slot) {
         if (!connected) {
             toast("还没连接，请先点「连接」");
             return;
         }
-        Calendar cal = Calendar.getInstance();
-        TimePickerDialog dlg = new TimePickerDialog(this,
-                new TimePickerDialog.OnTimeSetListener() {
-                    @Override public void onTimeSet(TimePicker view, int hourOfDay, int minute) {
-                        if (mode == 2) {
-                            int sec = Calendar.getInstance().get(Calendar.SECOND);
-                            sendRaw(String.format(Locale.US, "TIME=%02d:%02d:%02d", hourOfDay, minute, sec), false);
-                        } else {
-                            sendRaw(String.format(Locale.US, "SET%d=%02d:%02d", mode + 1, hourOfDay, minute), false);
+
+        final EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_TEXT);
+        et.setHint("HH:MM，例如 08:30");
+        et.setSingleLine(true);
+        String cur = (slot == 0) ? slot1Time : slot2Time;
+        if (cur != null) {
+            et.setText(cur);
+            et.setSelection(cur.length());
+        }
+
+        final Button btnWheel = new Button(this);
+        btnWheel.setText("滚轮选择");
+        btnWheel.setAllCaps(false);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(et, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(btnWheel, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle(slot == 0 ? "设置第 1 顿投喂时间" : "设置第 2 顿投喂时间")
+                .setView(box)
+                .setPositiveButton("确定", null)
+                .setNegativeButton("取消", null)
+                .create();
+
+        btnWheel.setOnClickListener(v -> {
+            /* 滚轮初始值：优先用输入框里已有的 HH:MM，没有就用当前手机时间 */
+            int h0 = 8, m0 = 0;
+            String s0 = et.getText().toString().trim().replace('：', ':').replace(' ', ':');
+            Matcher mm = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$").matcher(s0);
+            if (mm.matches()) {
+                h0 = Integer.parseInt(mm.group(1));
+                m0 = Integer.parseInt(mm.group(2));
+            } else {
+                String now = nowBeijing();
+                h0 = Integer.parseInt(now.substring(11, 13));
+                m0 = Integer.parseInt(now.substring(14, 16));
+            }
+            TimePickerDialog tp = new TimePickerDialog(this,
+                    new TimePickerDialog.OnTimeSetListener() {
+                        @Override public void onTimeSet(TimePicker view, int hourOfDay, int minute) {
+                            String hhmm = String.format(Locale.US, "%02d:%02d", hourOfDay, minute);
+                            et.setText(hhmm);
+                            et.setSelection(hhmm.length());
                         }
-                    }
-                },
-                cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true);
+                    }, h0, m0, true);
+            tp.show();
+        });
+
+        dlg.setOnShowListener(d -> {
+            et.requestFocus();
+            dlg.getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String s = et.getText().toString().trim().replace('：', ':').replace(' ', ':');
+                Matcher m = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$").matcher(s);
+                if (!m.matches()) {
+                    toast("格式不对，请输入 24 小时制 HH:MM，例如 08:30");
+                    return;
+                }
+                String hhmm = String.format(Locale.US, "%02d:%02d",
+                        Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+                sendRaw(String.format(Locale.US, "SET%d=%s", slot + 1, hhmm), false);
+                dlg.dismiss();
+            });
+        });
         dlg.show();
     }
 
@@ -499,6 +571,10 @@ public class MainActivity extends Activity {
                 tvAuto.setTextColor(on ? C_OK : C_SUB);
                 toast("板上按键：自动投喂" + (on ? "已开启" : "已关闭"));
             }
+        } else if (line.startsWith("OK SET1=") || line.startsWith("OK SET2=")) {
+            /* 设置投喂时间成功：马上刷一次状态，让「第 1 顿 / 第 2 顿」立刻更新 */
+            appendLog("←", line);
+            sendRaw("STATUS", true);
         } else if (line.startsWith("OK TIME=")) {
             /* 对时成功的回复：立刻更新当前时间 */
             appendLog("←", line);
@@ -545,6 +621,23 @@ public class MainActivity extends Activity {
             tvAuto.setTextColor("ON".equals(auto) ? C_OK : C_SUB);
         }
 
+        boolean slotChanged = false;
+        Matcher s1 = P_SLOT1.matcher(line);
+        if (s1.find()) {
+            slot1Time = s1.group(1);
+            slot1On = "ON".equals(s1.group(2));
+            slotChanged = true;
+        }
+        Matcher s2 = P_SLOT2.matcher(line);
+        if (s2.find()) {
+            slot2Time = s2.group(1);
+            slot2On = "ON".equals(s2.group(2));
+            slotChanged = true;
+        }
+        if (slotChanged) {
+            updateSlotViews();
+        }
+
         String steps = findGroup(P_STEPS, line);
         if (steps != null) tvSteps.setText(steps + " 步");
 
@@ -553,6 +646,12 @@ public class MainActivity extends Activity {
 
         String clients = findGroup(P_CLIENTS, line);
         if (clients != null) tvClients.setText(clients + " 台");
+    }
+
+    /** 刷新状态面板里的「第 1 顿投喂 / 第 2 顿投喂」 */
+    private void updateSlotViews() {
+        tvSlot1.setText(slot1Time == null ? "—" : slot1Time + (slot1On ? "（已开启）" : "（已关闭）"));
+        tvSlot2.setText(slot2Time == null ? "—" : slot2Time + (slot2On ? "（已开启）" : "（已关闭）"));
     }
 
     private static String findGroup(Pattern p, String s) {
