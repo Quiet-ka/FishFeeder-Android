@@ -486,11 +486,23 @@
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
                 <Button
-                    android:id="@+id/btnSet1"
-                    android:layout_width="120dp"
+                    android:id="@+id/btnSet1Wheel"
+                    android:layout_width="64dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_btn_secondary"
-                    android:text="输入时间"
+                    android:text="滚轮"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_main"
+                    android:textSize="13sp" />
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnSet1Input"
+                    android:layout_width="64dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="输入"
                     android:textAllCaps="false"
                     android:textColor="@color/text_main"
                     android:textSize="13sp" />
@@ -510,11 +522,23 @@
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
                 <Button
-                    android:id="@+id/btnSet2"
-                    android:layout_width="120dp"
+                    android:id="@+id/btnSet2Wheel"
+                    android:layout_width="64dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_btn_secondary"
-                    android:text="输入时间"
+                    android:text="滚轮"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_main"
+                    android:textSize="13sp" />
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnSet2Input"
+                    android:layout_width="64dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="输入"
                     android:textAllCaps="false"
                     android:textColor="@color/text_main"
                     android:textSize="13sp" />

@@ -2,7 +2,6 @@ package com.fishfeeder.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.TimePickerDialog;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -10,16 +9,16 @@ import android.net.NetworkCapabilities;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.NumberPicker;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.TimePicker;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
@@ -50,7 +49,7 @@ public class MainActivity extends Activity {
 
     private EditText etIp, etPort, etSteps;
     private Button btnConnect, btnRefresh, btnFeed, btnAutoOn, btnAutoOff, btnWifi, btnHelp;
-    private Button btnSetTime, btnSet1, btnSet2, btnSetSteps, btnClear;
+    private Button btnSetTime, btnSet1Wheel, btnSet1Input, btnSet2Wheel, btnSet2Input, btnSetSteps, btnClear;
     private TextView tvConnState, tvTime, tvNext, tvSlot1, tvSlot2, tvAuto, tvCount, tvSteps, tvClients, tvLog;
     private ScrollView svLog;
 
@@ -126,8 +125,10 @@ public class MainActivity extends Activity {
         btnWifi = (Button) findViewById(R.id.btnWifi);
         btnHelp = (Button) findViewById(R.id.btnHelp);
         btnSetTime = (Button) findViewById(R.id.btnSetTime);
-        btnSet1 = (Button) findViewById(R.id.btnSet1);
-        btnSet2 = (Button) findViewById(R.id.btnSet2);
+        btnSet1Wheel = (Button) findViewById(R.id.btnSet1Wheel);
+        btnSet1Input = (Button) findViewById(R.id.btnSet1Input);
+        btnSet2Wheel = (Button) findViewById(R.id.btnSet2Wheel);
+        btnSet2Input = (Button) findViewById(R.id.btnSet2Input);
         btnSetSteps = (Button) findViewById(R.id.btnSetSteps);
         btnClear = (Button) findViewById(R.id.btnClear);
 
@@ -180,12 +181,17 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { manualSyncTime(); }
         });
 
-        btnSet1.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { inputSlotTime(0); }
+        btnSet1Wheel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { wheelSlotTime(0); }
         });
-
-        btnSet2.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { inputSlotTime(1); }
+        btnSet1Input.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { typeSlotTime(0); }
+        });
+        btnSet2Wheel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { wheelSlotTime(1); }
+        });
+        btnSet2Input.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { typeSlotTime(1); }
         });
 
         btnSetSteps.setOnClickListener(new View.OnClickListener() {
@@ -433,85 +439,158 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** 当前某顿的时间 [时, 分]：优先用板子回报的，其次用手机当前时间 */
+    private int[] currentSlotHM(int slot) {
+        String cur = (slot == 0) ? slot1Time : slot2Time;
+        if (cur != null && cur.length() >= 5) {
+            try {
+                return new int[]{
+                        Integer.parseInt(cur.substring(0, 2)),
+                        Integer.parseInt(cur.substring(3, 5))};
+            } catch (Exception ignored) { }
+        }
+        String now = nowBeijing();
+        return new int[]{
+                Integer.parseInt(now.substring(11, 13)),
+                Integer.parseInt(now.substring(14, 16))};
+    }
+
+    private void sendSlot(int slot, int hour, int minute) {
+        sendRaw(String.format(Locale.US, "SET%d=%02d:%02d", slot + 1, hour, minute), false);
+    }
+
     /**
-     * 设置第 1 / 第 2 顿时间（slot: 0=第1顿, 1=第2顿）
-     * 弹窗里提供两种改法：直接敲 HH:MM，或者点「滚轮选择」用 24 小时滚轮挑；
-     * 滚轮选完会填进输入框，点「确定」才真正下发给板子。
+     * 方式一：闹钟式上下滚动轮盘（时 0~23 / 分 0~59 两个滚轮，上下滑选数字）
      */
-    private void inputSlotTime(final int slot) {
+    private void wheelSlotTime(final int slot) {
         if (!connected) {
             toast("还没连接，请先点「连接」");
             return;
         }
+        int[] hm = currentSlotHM(slot);
+        float density = getResources().getDisplayMetrics().density;
 
-        final EditText et = new EditText(this);
-        et.setInputType(InputType.TYPE_CLASS_TEXT);
-        et.setHint("HH:MM，例如 08:30");
-        et.setSingleLine(true);
-        String cur = (slot == 0) ? slot1Time : slot2Time;
-        if (cur != null) {
-            et.setText(cur);
-            et.setSelection(cur.length());
+        final NumberPicker npH = new NumberPicker(this);
+        npH.setMinValue(0);
+        npH.setMaxValue(23);
+        npH.setValue(hm[0]);
+        npH.setWrapSelectorWheel(true);
+        npH.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);
+        npH.setFormatter(new NumberPicker.Formatter() {
+            @Override public String format(int value) {
+                return String.format(Locale.US, "%02d", value);
+            }
+        });
+
+        final NumberPicker npM = new NumberPicker(this);
+        npM.setMinValue(0);
+        npM.setMaxValue(59);
+        npM.setValue(hm[1]);
+        npM.setWrapSelectorWheel(true);
+        npM.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);
+        npM.setFormatter(new NumberPicker.Formatter() {
+            @Override public String format(int value) {
+                return String.format(Locale.US, "%02d", value);
+            }
+        });
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int pad = (int) (20 * density);
+        row.setPadding(pad, pad / 2, pad, pad / 2);
+
+        row.addView(npH, new LinearLayout.LayoutParams(0, (int) (170 * density), 1f));
+
+        TextView tvH = new TextView(this);
+        tvH.setText("时");
+        tvH.setTextSize(15);
+        row.addView(tvH);
+
+        row.addView(npM, new LinearLayout.LayoutParams(0, (int) (170 * density), 1f));
+
+        TextView tvM = new TextView(this);
+        tvM.setText("分");
+        tvM.setTextSize(15);
+        row.addView(tvM);
+
+        new AlertDialog.Builder(this)
+                .setTitle(slot == 0 ? "第 1 顿投喂时间（滚轮选择）" : "第 2 顿投喂时间（滚轮选择）")
+                .setView(row)
+                .setPositiveButton("确定", (d, w) -> sendSlot(slot, npH.getValue(), npM.getValue()))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /**
+     * 方式二：直接输入数字（时、分两个框，只敲数字，不用冒号）
+     */
+    private void typeSlotTime(final int slot) {
+        if (!connected) {
+            toast("还没连接，请先点「连接」");
+            return;
         }
+        int[] hm = currentSlotHM(slot);
+        float density = getResources().getDisplayMetrics().density;
 
-        final Button btnWheel = new Button(this);
-        btnWheel.setText("滚轮选择");
-        btnWheel.setAllCaps(false);
+        final EditText etH = new EditText(this);
+        etH.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etH.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(2) });
+        etH.setSingleLine(true);
+        etH.setGravity(android.view.Gravity.CENTER);
+        etH.setText(String.format(Locale.US, "%02d", hm[0]));
 
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(et, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        box.addView(btnWheel, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final EditText etM = new EditText(this);
+        etM.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etM.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(2) });
+        etM.setSingleLine(true);
+        etM.setGravity(android.view.Gravity.CENTER);
+        etM.setText(String.format(Locale.US, "%02d", hm[1]));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int pad = (int) (20 * density);
+        row.setPadding(pad, pad / 2, pad, pad / 2);
+
+        row.addView(etH, new LinearLayout.LayoutParams(0, (int) (48 * density), 1f));
+
+        TextView tvH = new TextView(this);
+        tvH.setText(" 时 ");
+        tvH.setTextSize(15);
+        row.addView(tvH);
+
+        row.addView(etM, new LinearLayout.LayoutParams(0, (int) (48 * density), 1f));
+
+        TextView tvM = new TextView(this);
+        tvM.setText(" 分");
+        tvM.setTextSize(15);
+        row.addView(tvM);
 
         final AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle(slot == 0 ? "设置第 1 顿投喂时间" : "设置第 2 顿投喂时间")
-                .setView(box)
+                .setTitle(slot == 0 ? "第 1 顿投喂时间（直接输入）" : "第 2 顿投喂时间（直接输入）")
+                .setView(row)
                 .setPositiveButton("确定", null)
                 .setNegativeButton("取消", null)
                 .create();
 
-        btnWheel.setOnClickListener(v -> {
-            /* 滚轮初始值：优先用输入框里已有的 HH:MM，没有就用当前手机时间 */
-            int h0 = 8, m0 = 0;
-            String s0 = et.getText().toString().trim().replace('：', ':').replace(' ', ':');
-            Matcher mm = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$").matcher(s0);
-            if (mm.matches()) {
-                h0 = Integer.parseInt(mm.group(1));
-                m0 = Integer.parseInt(mm.group(2));
-            } else {
-                String now = nowBeijing();
-                h0 = Integer.parseInt(now.substring(11, 13));
-                m0 = Integer.parseInt(now.substring(14, 16));
-            }
-            TimePickerDialog tp = new TimePickerDialog(this,
-                    new TimePickerDialog.OnTimeSetListener() {
-                        @Override public void onTimeSet(TimePicker view, int hourOfDay, int minute) {
-                            String hhmm = String.format(Locale.US, "%02d:%02d", hourOfDay, minute);
-                            et.setText(hhmm);
-                            et.setSelection(hhmm.length());
-                        }
-                    }, h0, m0, true);
-            tp.show();
-        });
-
         dlg.setOnShowListener(d -> {
-            et.requestFocus();
+            etH.requestFocus();
+            etH.setSelection(etH.getText().length());
             dlg.getWindow().setSoftInputMode(
                     android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                String s = et.getText().toString().trim().replace('：', ':').replace(' ', ':');
-                Matcher m = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$").matcher(s);
-                if (!m.matches()) {
-                    toast("格式不对，请输入 24 小时制 HH:MM，例如 08:30");
+                int h, m;
+                try {
+                    h = Integer.parseInt(etH.getText().toString().trim());
+                    m = Integer.parseInt(etM.getText().toString().trim());
+                } catch (Exception e) {
+                    toast("时和分都要填数字");
                     return;
                 }
-                String hhmm = String.format(Locale.US, "%02d:%02d",
-                        Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
-                sendRaw(String.format(Locale.US, "SET%d=%s", slot + 1, hhmm), false);
+                if (h < 0 || h > 23) { toast("小时填 0~23"); return; }
+                if (m < 0 || m > 59) { toast("分钟填 0~59"); return; }
+                sendSlot(slot, h, m);
                 dlg.dismiss();
             });
         });
