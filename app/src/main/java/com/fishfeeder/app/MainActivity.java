@@ -652,7 +652,7 @@ public class MainActivity extends Activity {
             appendLog("←", line);
             String steps = findGroup(P_STEPS, line);
             if (steps != null) {
-                String src = line.contains("SRC=KEY3") ? "板上 K3：一档（小份）"
+                String src = line.contains("SRC=KEY2") ? "板上 K2：一档（小份）"
                            : line.contains("SRC=KEY4") ? "板上 K4：二档（大份）" : "板上选分量";
                 toast(src + " → " + steps + " 步");
             }
