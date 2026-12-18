@@ -47,9 +47,9 @@ public class MainActivity extends Activity {
     private static final int C_WARN = 0xFFD97706;
     private static final int C_ERR = 0xFFDC2626;
 
-    private EditText etIp, etPort, etSteps;
+    private EditText etIp, etPort, etSteps, etLevel1, etLevel2;
     private Button btnConnect, btnRefresh, btnFeed, btnAutoOn, btnAutoOff, btnWifi, btnHelp;
-    private Button btnSetTime, btnSet1Wheel, btnSet1Input, btnSet2Wheel, btnSet2Input, btnSetSteps, btnClear;
+    private Button btnSlotSwitch, btnSlotSet, btnSetSteps, btnSetLevel1, btnSetLevel2, btnClear;
     private TextView tvConnState, tvTime, tvNext, tvSlot1, tvSlot2, tvAuto, tvCount, tvSteps, tvClients, tvLog;
     private ScrollView svLog;
 
@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
     /* 第 1 顿 / 第 2 顿的设定时间（HH:MM）及是否启用 */
     private String slot1Time = null, slot2Time = null;
     private boolean slot1On = false, slot2On = false;
+    /* "设置"键当前要调哪一顿：0=第1顿，1=第2顿 */
+    private int editingSlot = 0;
 
     private static final Pattern P_TIME = Pattern.compile("TIME=(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
     private static final Pattern P_EVENT_TIME = Pattern.compile("EVENT TIME=(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
@@ -105,6 +107,9 @@ public class MainActivity extends Activity {
     private static final Pattern P_SLOT1 = Pattern.compile("SET1=(\\d{2}:\\d{2})\\s+(ON|OFF)");
     private static final Pattern P_SLOT2 = Pattern.compile("SET2=(\\d{2}:\\d{2})\\s+(ON|OFF)");
     private static final Pattern P_STEPS = Pattern.compile("STEPS=(\\d+)");
+    private static final Pattern P_LEVEL = Pattern.compile("LEVEL=(\\d+)");
+    private static final Pattern P_L1 = Pattern.compile("L1=(\\d+)");
+    private static final Pattern P_L2 = Pattern.compile("L2=(\\d+)");
     private static final Pattern P_COUNT = Pattern.compile("COUNT=(\\d+)");
     private static final Pattern P_CLIENTS = Pattern.compile("CLIENTS=(\\d+)");
 
@@ -116,6 +121,8 @@ public class MainActivity extends Activity {
         etIp = (EditText) findViewById(R.id.etIp);
         etPort = (EditText) findViewById(R.id.etPort);
         etSteps = (EditText) findViewById(R.id.etSteps);
+        etLevel1 = (EditText) findViewById(R.id.etLevel1);
+        etLevel2 = (EditText) findViewById(R.id.etLevel2);
 
         btnConnect = (Button) findViewById(R.id.btnConnect);
         btnRefresh = (Button) findViewById(R.id.btnRefresh);
@@ -124,12 +131,11 @@ public class MainActivity extends Activity {
         btnAutoOff = (Button) findViewById(R.id.btnAutoOff);
         btnWifi = (Button) findViewById(R.id.btnWifi);
         btnHelp = (Button) findViewById(R.id.btnHelp);
-        btnSetTime = (Button) findViewById(R.id.btnSetTime);
-        btnSet1Wheel = (Button) findViewById(R.id.btnSet1Wheel);
-        btnSet1Input = (Button) findViewById(R.id.btnSet1Input);
-        btnSet2Wheel = (Button) findViewById(R.id.btnSet2Wheel);
-        btnSet2Input = (Button) findViewById(R.id.btnSet2Input);
+        btnSlotSwitch = (Button) findViewById(R.id.btnSlotSwitch);
+        btnSlotSet = (Button) findViewById(R.id.btnSlotSet);
         btnSetSteps = (Button) findViewById(R.id.btnSetSteps);
+        btnSetLevel1 = (Button) findViewById(R.id.btnSetLevel1);
+        btnSetLevel2 = (Button) findViewById(R.id.btnSetLevel2);
         btnClear = (Button) findViewById(R.id.btnClear);
 
         tvConnState = (TextView) findViewById(R.id.tvConnState);
@@ -162,11 +168,19 @@ public class MainActivity extends Activity {
         });
 
         btnAutoOn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { sendRaw("AUTO=ON", false); }
+            @Override public void onClick(View v) {
+                setAutoView(true);                 /* 本地先显示，不用等喂食后刷新 */
+                sendRaw("AUTO=ON", false);
+                toast("已开启自动投喂");
+            }
         });
 
         btnAutoOff.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { sendRaw("AUTO=OFF", false); }
+            @Override public void onClick(View v) {
+                setAutoView(false);                /* 本地先显示，不用等喂食后刷新 */
+                sendRaw("AUTO=OFF", false);
+                toast("已关闭自动投喂");
+            }
         });
 
         btnWifi.setOnClickListener(new View.OnClickListener() {
@@ -177,25 +191,25 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { sendRaw("HELP", false); }
         });
 
-        btnSetTime.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { manualSyncTime(); }
+        /* 一个"切换"键在第 1 / 第 2 顿之间切，一个"设置"键调当前这顿的时间 */
+        btnSlotSwitch.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                editingSlot = (editingSlot == 0) ? 1 : 0;
+                updateSlotSwitchView();
+            }
         });
-
-        btnSet1Wheel.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { wheelSlotTime(0); }
-        });
-        btnSet1Input.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { typeSlotTime(0); }
-        });
-        btnSet2Wheel.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { wheelSlotTime(1); }
-        });
-        btnSet2Input.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { typeSlotTime(1); }
+        btnSlotSet.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { wheelSlotTime(editingSlot); }
         });
 
         btnSetSteps.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { sendSteps(); }
+        });
+        btnSetLevel1.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { sendLevel(1); }
+        });
+        btnSetLevel2.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { sendLevel(2); }
         });
 
         btnClear.setOnClickListener(new View.OnClickListener() {
@@ -407,14 +421,20 @@ public class MainActivity extends Activity {
         sendRaw("TIME=" + ts, true);
     }
 
-    /** 手动点「立即同步」：立刻对时并给提示 */
-    private void manualSyncTime() {
-        if (!connected) {
-            toast("还没连接，请先点「连接」");
-            return;
-        }
-        syncPhoneTime(false);
-        toast("已按手机时间（北京时间）对时");
+    /** 切换键文字：当前正在设置第几顿 */
+    private void updateSlotSwitchView() {
+        btnSlotSwitch.setText(editingSlot == 0 ? "第 1 顿" : "第 2 顿");
+    }
+
+    /** 自动投喂开关显示（本地即时更新，不等 STATUS 回包） */
+    private void setAutoView(boolean on) {
+        tvAuto.setText(on ? "已开启" : "已关闭");
+        tvAuto.setTextColor(on ? C_OK : C_SUB);
+    }
+
+    /** 投喂量显示（本地即时更新，不等喂食后刷新） */
+    private void setStepsView(int steps) {
+        tvSteps.setText(steps + " 步");
     }
 
     /** 刷新界面上的「当前时间」：未对时时加提醒 */
@@ -456,7 +476,13 @@ public class MainActivity extends Activity {
     }
 
     private void sendSlot(int slot, int hour, int minute) {
-        sendRaw(String.format(Locale.US, "SET%d=%02d:%02d", slot + 1, hour, minute), false);
+        String hm = String.format(Locale.US, "%02d:%02d", hour, minute);
+        /* 本地先显示新时间，不用等下一次投喂才更新 */
+        if (slot == 0) { slot1Time = hm; slot1On = true; }
+        else           { slot2Time = hm; slot2On = true; }
+        updateSlotViews();
+        toast((slot == 0 ? "第 1 顿" : "第 2 顿") + " 已设为 " + hm);
+        sendRaw(String.format(Locale.US, "SET%d=%s", slot + 1, hm), false);
     }
 
     /**
@@ -522,81 +548,6 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /**
-     * 方式二：直接输入数字（时、分两个框，只敲数字，不用冒号）
-     */
-    private void typeSlotTime(final int slot) {
-        if (!connected) {
-            toast("还没连接，请先点「连接」");
-            return;
-        }
-        int[] hm = currentSlotHM(slot);
-        float density = getResources().getDisplayMetrics().density;
-
-        final EditText etH = new EditText(this);
-        etH.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etH.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(2) });
-        etH.setSingleLine(true);
-        etH.setGravity(android.view.Gravity.CENTER);
-        etH.setText(String.format(Locale.US, "%02d", hm[0]));
-
-        final EditText etM = new EditText(this);
-        etM.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etM.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(2) });
-        etM.setSingleLine(true);
-        etM.setGravity(android.view.Gravity.CENTER);
-        etM.setText(String.format(Locale.US, "%02d", hm[1]));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        int pad = (int) (20 * density);
-        row.setPadding(pad, pad / 2, pad, pad / 2);
-
-        row.addView(etH, new LinearLayout.LayoutParams(0, (int) (48 * density), 1f));
-
-        TextView tvH = new TextView(this);
-        tvH.setText(" 时 ");
-        tvH.setTextSize(15);
-        row.addView(tvH);
-
-        row.addView(etM, new LinearLayout.LayoutParams(0, (int) (48 * density), 1f));
-
-        TextView tvM = new TextView(this);
-        tvM.setText(" 分");
-        tvM.setTextSize(15);
-        row.addView(tvM);
-
-        final AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle(slot == 0 ? "第 1 顿投喂时间（直接输入）" : "第 2 顿投喂时间（直接输入）")
-                .setView(row)
-                .setPositiveButton("确定", null)
-                .setNegativeButton("取消", null)
-                .create();
-
-        dlg.setOnShowListener(d -> {
-            etH.requestFocus();
-            etH.setSelection(etH.getText().length());
-            dlg.getWindow().setSoftInputMode(
-                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                int h, m;
-                try {
-                    h = Integer.parseInt(etH.getText().toString().trim());
-                    m = Integer.parseInt(etM.getText().toString().trim());
-                } catch (Exception e) {
-                    toast("时和分都要填数字");
-                    return;
-                }
-                if (h < 0 || h > 23) { toast("小时填 0~23"); return; }
-                if (m < 0 || m > 59) { toast("分钟填 0~59"); return; }
-                sendSlot(slot, h, m);
-                dlg.dismiss();
-            });
-        });
-        dlg.show();
-    }
-
     private void sendSteps() {
         if (!connected) {
             toast("还没连接，请先点「连接」");
@@ -611,11 +562,37 @@ public class MainActivity extends Activity {
             toast("请输入数字");
             return;
         }
-        if (v < 1000 || v > 60000) {
-            toast("步数范围 1000~60000");
+        if (v < 1000 || v > 20000) {
+            toast("步数范围 1000~20000（再大电机空转太久）");
             return;
         }
+        setStepsView(v);                       /* 本地先显示新步数，不用等喂食后刷新 */
+        toast("每次投喂量已设为 " + v + " 步");
         sendRaw("STEPS=" + v, false);
+    }
+
+    /** 设置某档分量：level=1 一档（小份），level=2 二档（大份）；板子会存 Flash */
+    private void sendLevel(final int level) {
+        if (!connected) {
+            toast("还没连接，请先点「连接」");
+            return;
+        }
+        EditText et = (level == 1) ? etLevel1 : etLevel2;
+        String s = et.getText().toString().trim();
+        int v;
+        try {
+            v = Integer.parseInt(s);
+        } catch (Exception e) {
+            toast("请输入数字");
+            return;
+        }
+        if (v < 1000 || v > 20000) {
+            toast("范围 1000~20000");
+            return;
+        }
+        /* 本地先显示，板子确认后再同步一次 */
+        toast((level == 1 ? "一档" : "二档") + "分量已设为 " + v + " 步（已存板子）");
+        sendRaw((level == 1 ? "L1=" : "L2=") + v, false);
     }
 
     // ====================== 接收与解析 ======================
@@ -627,18 +604,25 @@ public class MainActivity extends Activity {
                 appendLog("←", line);
                 statusLogWanted = false;
             }
+        } else if (line.startsWith("EVENT STEPS=")) {
+            /* 板上按 K3（投喂量-）/ K4（投喂量+）后，板子发来的实时反馈 */
+            appendLog("←", line);
+            String steps = findGroup(P_STEPS, line);
+            if (steps != null) {
+                setStepsView(Integer.parseInt(steps));
+                String src = line.contains("SRC=KEY3") ? "板上 K3：一档（小份）"
+                           : line.contains("SRC=KEY4") ? "板上 K4：二档（大份）" : "板上选分量";
+                toast(src + " → " + steps + " 步");
+            }
         } else if (line.startsWith("EVENT TIME=")) {
-            /* 板子上按 K3（小时+1）/ K4（分钟+1）后，板子发来的实时反馈 */
+            /* 对时事件（保留兼容）：手机/板子改时间后的实时反馈 */
             appendLog("←", line);
             Matcher m = P_EVENT_TIME.matcher(line);
             if (m.find()) {
                 boardTimeText = m.group(1);
+                boardSynced = true;
                 updateTimeView();
-                String src;
-                if (line.contains("SRC=KEY3")) src = "板上按键 小时+1";
-                else if (line.contains("SRC=KEY4")) src = "板上按键 分钟+1";
-                else src = "板上调时";
-                toast(src + " → " + boardTimeText.substring(11));
+                toast("时间已更新 → " + boardTimeText.substring(11));
             }
         } else if (line.startsWith("EVENT AUTO=")) {
             /* 板子上按 K2 开/关自动投喂，手机端同步显示 */
@@ -646,10 +630,26 @@ public class MainActivity extends Activity {
             String auto = findGroup(P_AUTO, line);
             if (auto != null) {
                 boolean on = "ON".equals(auto);
-                tvAuto.setText(on ? "已开启" : "已关闭");
-                tvAuto.setTextColor(on ? C_OK : C_SUB);
+                setAutoView(on);
                 toast("板上按键：自动投喂" + (on ? "已开启" : "已关闭"));
             }
+        } else if (line.startsWith("OK STEPS=")) {
+            /* 板子确认新步数：立刻同步显示 */
+            appendLog("←", line);
+            String steps = findGroup(P_STEPS, line);
+            if (steps != null) setStepsView(Integer.parseInt(steps));
+        } else if (line.startsWith("OK AUTO=")) {
+            /* 板子确认自动投喂开关：立刻同步显示 */
+            appendLog("←", line);
+            String auto = findGroup(P_AUTO, line);
+            if (auto != null) setAutoView("ON".equals(auto));
+        } else if (line.startsWith("OK L1=") || line.startsWith("OK L2=")) {
+            /* 板子确认档位分量：填回输入框 */
+            appendLog("←", line);
+            String l1 = findGroup(P_L1, line);
+            String l2 = findGroup(P_L2, line);
+            if (l1 != null) etLevel1.setText(l1);
+            if (l2 != null) etLevel2.setText(l2);
         } else if (line.startsWith("OK SET1=") || line.startsWith("OK SET2=")) {
             /* 设置投喂时间成功：马上刷一次状态，让「第 1 顿 / 第 2 顿」立刻更新 */
             appendLog("←", line);
@@ -719,6 +719,12 @@ public class MainActivity extends Activity {
 
         String steps = findGroup(P_STEPS, line);
         if (steps != null) tvSteps.setText(steps + " 步");
+
+        /* 两档分量：连上后把板子 Flash 里存的值填进输入框 */
+        String l1 = findGroup(P_L1, line);
+        String l2 = findGroup(P_L2, line);
+        if (l1 != null && etLevel1.getText().length() == 0) etLevel1.setText(l1);
+        if (l2 != null && etLevel2.getText().length() == 0) etLevel2.setText(l2);
 
         String count = findGroup(P_COUNT, line);
         if (count != null) tvCount.setText(count + " 次");

@@ -448,49 +448,33 @@
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="同步北京时间"
-                    android:textColor="@color/text_main"
-                    android:textSize="14sp" />
-                <Button
-                    android:id="@+id/btnSetTime"
-                    android:layout_width="120dp"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_btn_secondary"
-                    android:text="立即同步"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_main"
-                    android:textSize="13sp" />
-            </LinearLayout>
+                android:text="投喂时间（自动与手机对时，无需手动同步）"
+                android:textColor="@color/text_sub"
+                android:textSize="12sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="第 1 顿时间"
+                    android:text="投喂时间"
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
                 <Button
-                    android:id="@+id/btnSet1Wheel"
-                    android:layout_width="64dp"
+                    android:id="@+id/btnSlotSwitch"
+                    android:layout_width="96dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_btn_secondary"
-                    android:text="滚轮"
+                    android:text="第 1 顿"
                     android:textAllCaps="false"
                     android:textColor="@color/text_main"
                     android:textSize="13sp" />
@@ -498,47 +482,11 @@
                     android:layout_width="6dp"
                     android:layout_height="1dp" />
                 <Button
-                    android:id="@+id/btnSet1Input"
-                    android:layout_width="64dp"
+                    android:id="@+id/btnSlotSet"
+                    android:layout_width="72dp"
                     android:layout_height="42dp"
-                    android:background="@drawable/bg_btn_secondary"
-                    android:text="输入"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_main"
-                    android:textSize="13sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="第 2 顿时间"
-                    android:textColor="@color/text_main"
-                    android:textSize="14sp" />
-                <Button
-                    android:id="@+id/btnSet2Wheel"
-                    android:layout_width="64dp"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_btn_secondary"
-                    android:text="滚轮"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_main"
-                    android:textSize="13sp" />
-                <View
-                    android:layout_width="6dp"
-                    android:layout_height="1dp" />
-                <Button
-                    android:id="@+id/btnSet2Input"
-                    android:layout_width="64dp"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_btn_secondary"
-                    android:text="输入"
+                    android:background="@drawable/bg_btn_primary"
+                    android:text="设置"
                     android:textAllCaps="false"
                     android:textColor="@color/text_main"
                     android:textSize="13sp" />
@@ -562,7 +510,7 @@
                     android:layout_width="110dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_input"
-                    android:hint="1000~60000"
+                    android:hint="1000~20000"
                     android:inputType="number"
                     android:paddingLeft="10dp"
                     android:paddingRight="10dp"
@@ -588,9 +536,89 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="步数越大喂得越多（1000~60000）"
+                android:text="板上 K3=一档 / K4=二档；下面两档分量改完会存进板子，断电不丢"
                 android:textColor="@color/text_sub"
                 android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="一档分量（K3 小份）"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp" />
+                <EditText
+                    android:id="@+id/etLevel1"
+                    android:layout_width="110dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="1000~20000"
+                    android:inputType="number"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:singleLine="true"
+                    android:textColor="@color/text_main"
+                    android:textColorHint="#94A3B8"
+                    android:textSize="13sp" />
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnSetLevel1"
+                    android:layout_width="72dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="保存"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_main"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="二档分量（K4 大份）"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp" />
+                <EditText
+                    android:id="@+id/etLevel2"
+                    android:layout_width="110dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="1000~20000"
+                    android:inputType="number"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:singleLine="true"
+                    android:textColor="@color/text_main"
+                    android:textColorHint="#94A3B8"
+                    android:textSize="13sp" />
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnSetLevel2"
+                    android:layout_width="72dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="保存"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_main"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ============ 日志 ============ -->
