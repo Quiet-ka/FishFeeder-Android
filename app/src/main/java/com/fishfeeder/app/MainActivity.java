@@ -163,6 +163,10 @@ public class MainActivity extends Activity {
         tvLog = (TextView) findViewById(R.id.tvLog);
         svLog = (ScrollView) findViewById(R.id.svLog);
 
+        /* 按钮一律不拿焦点：点了之后 ScrollView 就不会自动滚到按钮位置，页面不再乱跳
+         * （与布局里的 NoJumpScrollView 配合，双重保险；输入框 EditText 不受影响） */
+        disableButtonFocus((View) findViewById(R.id.svRoot));
+
         btnConnect.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (wantConnected) disconnect(); else doConnect();
@@ -821,6 +825,19 @@ public class MainActivity extends Activity {
         View v = getCurrentFocus();
         if (imm != null && v != null) {
             imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        }
+    }
+
+    /** 把整棵界面里的 Button 都设成不可聚焦（只影响焦点，不影响点击） */
+    private static void disableButtonFocus(View v) {
+        if (v instanceof Button) {
+            v.setFocusable(false);
+            v.setFocusableInTouchMode(false);
+        } else if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                disableButtonFocus(g.getChildAt(i));
+            }
         }
     }
 
