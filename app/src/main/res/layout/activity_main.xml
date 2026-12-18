@@ -278,11 +278,32 @@
                 <TextView
                     android:layout_width="96dp"
                     android:layout_height="wrap_content"
-                    android:text="每次步数"
+                    android:text="一档分量"
                     android:textColor="@color/text_sub"
                     android:textSize="13sp" />
                 <TextView
-                    android:id="@+id/tvSteps"
+                    android:id="@+id/tvL1Steps"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="—"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="96dp"
+                    android:layout_height="wrap_content"
+                    android:text="二档分量"
+                    android:textColor="@color/text_sub"
+                    android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/tvL2Steps"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -415,13 +436,37 @@
                     android:layout_height="1dp" />
                 <Button
                     android:id="@+id/btnSet1"
-                    android:layout_width="72dp"
+                    android:layout_width="54dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_btn_primary"
                     android:text="设置"
                     android:textAllCaps="false"
                     android:textColor="@color/text_main"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnS1L1"
+                    android:layout_width="50dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="一档"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_sub"
+                    android:textSize="12sp" />
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnS1L2"
+                    android:layout_width="50dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="二档"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_sub"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -449,6 +494,72 @@
                     android:layout_height="1dp" />
                 <Button
                     android:id="@+id/btnSet2"
+                    android:layout_width="54dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_primary"
+                    android:text="设置"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_main"
+                    android:textSize="12sp" />
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnS2L1"
+                    android:layout_width="50dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="一档"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_sub"
+                    android:textSize="12sp" />
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnS2L2"
+                    android:layout_width="50dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:text="二档"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_sub"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="分量步数（点「设置」修改这一档喂多少）"
+                android:textColor="@color/text_sub"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="一档分量"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/tvL1StepsSet"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="—"
+                    android:textColor="@color/text_sub"
+                    android:textSize="13sp" />
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnSetL1"
                     android:layout_width="72dp"
                     android:layout_height="42dp"
                     android:background="@drawable/bg_btn_primary"
@@ -458,45 +569,38 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="每次分量（点一下即切换）"
-                android:textColor="@color/text_sub"
-                android:textSize="12sp" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnLevel1"
+                <TextView
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_btn_secondary"
-                    android:text="一档分量"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_main"
-                    android:textSize="14sp" />
-
-                <View
-                    android:layout_width="10dp"
-                    android:layout_height="1dp" />
-
-                <Button
-                    android:id="@+id/btnLevel2"
-                    android:layout_width="0dp"
-                    android:layout_height="46dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_btn_secondary"
                     android:text="二档分量"
-                    android:textAllCaps="false"
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/tvL2StepsSet"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="—"
+                    android:textColor="@color/text_sub"
+                    android:textSize="13sp" />
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+                <Button
+                    android:id="@+id/btnSetL2"
+                    android:layout_width="72dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_btn_primary"
+                    android:text="设置"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_main"
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
 
