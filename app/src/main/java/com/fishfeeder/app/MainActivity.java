@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
         }
         setConnUi("已连接 " + ip + ":" + port, C_OK);
         appendLog("·", "已连接 " + ip + ":" + port);
-        /* 一连上就把手机上的北京时间写给板子，板子时间立刻正确，不再停在 08:00 */
+        /* 一连上就按手机上的北京时间给板子对时，板子时间立刻正确 */
         syncPhoneTime(false);
         toast("已按手机时间（北京时间）自动对时");
         statusLogWanted = true;
@@ -648,16 +648,16 @@ public class MainActivity extends Activity {
                 statusLogWanted = false;
             }
         } else if (line.startsWith("EVENT STEPS=")) {
-            /* 板上按 K3（一档）/ K4（二档）选分量后，板子发来的实时反馈 */
+            /* 设备端切换投喂分量后，手机端收到的实时反馈 */
             appendLog("←", line);
             String steps = findGroup(P_STEPS, line);
             if (steps != null) {
-                String src = line.contains("SRC=KEY2") ? "板上 K2：一档（小份）"
-                           : line.contains("SRC=KEY4") ? "板上 K4：二档（大份）" : "板上选分量";
-                toast(src + " → " + steps + " 步");
+                String level = line.contains("LEVEL=1") ? "一档（小份）"
+                            : line.contains("LEVEL=2") ? "二档（大份）" : "投喂分量";
+                toast("已切换到" + level + " → " + steps + " 步");
             }
         } else if (line.startsWith("EVENT TIME=")) {
-            /* 对时事件（保留兼容）：手机/板子改时间后的实时反馈 */
+            /* 板子回报时间更新事件：同步刷新界面上的当前时间 */
             appendLog("←", line);
             Matcher m = P_EVENT_TIME.matcher(line);
             if (m.find()) {
@@ -667,13 +667,13 @@ public class MainActivity extends Activity {
                 toast("时间已更新 → " + boardTimeText.substring(11));
             }
         } else if (line.startsWith("EVENT AUTO=")) {
-            /* 板子上按 K2 开/关自动投喂，手机端同步显示 */
+            /* 设备端开/关自动投喂，手机端同步显示 */
             appendLog("←", line);
             String auto = findGroup(P_AUTO, line);
             if (auto != null) {
                 boolean on = "ON".equals(auto);
                 setAutoView(on);
-                toast("板上按键：自动投喂" + (on ? "已开启" : "已关闭"));
+                toast("自动投喂" + (on ? "已开启" : "已关闭"));
             }
         } else if (line.startsWith("OK SL1=") || line.startsWith("OK SL2=")) {
             /* 板子确认某顿选档：同步高亮 */
