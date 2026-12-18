@@ -22,18 +22,16 @@ App 就是一个专门的 TCP 客户端：连上以后把 `STATUS`、`FEED`、`S
 
 - 查看状态：当前时间 / 下次投喂 / 自动投喂开关 / 已投喂次数 / 每次步数 / 在线设备
 - 喂一次（带确认弹窗，电机会转约 30 秒）
-- 开启 / 关闭自动投喂
-- 校准机器时间、设置第 1 / 第 2 顿投喂时间
-- 设置每次步数（1000~60000）
-- 查询 WiFi 模块信息、查看指令帮助
-- 通信日志（可清空）
+- 自动投喂开/关（一个按钮切换）
+- 设置第 1 / 第 2 顿投喂时间（各自独立的设置按钮）
+- 一档/二档分量切换（点一下即切换，步数用板子里存的）
+- 通信日志：刷新状态 / 查询 WiFi 模块 / 指令帮助 / 清空
 
 ## 代码结构
 
 - `app/src/main/java/com/fishfeeder/app/MainActivity.java` —— 全部逻辑（TCP 连接、收发行、状态解析）
 - `app/src/main/res/layout/activity_main.xml` —— 界面
-- `.github/workflows/build-apk.yml` —— GitHub Actions 自动编译 APK 并发布 Release
 
 ## 获取 APK
 
-仓库的 **Releases** 页面直接下载 `app-debug.apk` 安装即可（需允许「安装未知来源应用」）。
+安装 `FishFeeder.apk` 即可（需允许「安装未知来源应用」）。
